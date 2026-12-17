@@ -1,5 +1,6 @@
 from drf_spectacular.utils import extend_schema
 from rest_framework import status
+from django.shortcuts import get_object_or_404
 from rest_framework.exceptions import ValidationError
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
@@ -15,9 +16,13 @@ from apps.accounts.serializers import (
     ProfileUpdateSerializer,
     RegisterSerializer,
     ResetPasswordSerializer,
+    RoleUpdateSerializer,
     UserSerializer,
 )
-from apps.accounts.services import AccountService, AuthService, PasswordResetService
+from apps.accounts.models import Role, User
+from apps.accounts.repositories import UserRepository
+from apps.accounts.services import AccountService, AuthService, PasswordResetService, UserAdminService
+from apps.core.permissions import roles_required
 
 
 class RegisterView(APIView):
@@ -110,3 +115,30 @@ class ResetPasswordView(APIView):
         serializer.is_valid(raise_exception=True)
         PasswordResetService.confirm_reset(**serializer.validated_data)
         return Response({"detail": "Password has been reset. You can now log in."})
+
+
+class UserListView(APIView):
+    """Admin: list users, optionally filtered by ?search= and ?role=."""
+
+    permission_classes = [roles_required(Role.ADMIN)]
+
+    @extend_schema(responses=UserSerializer(many=True), tags=["admin"], summary="List users (admin)")
+    def get(self, request):
+        users = UserRepository.list_users(
+            search=request.query_params.get("search", ""), role=request.query_params.get("role", "")
+        )
+        return Response(UserSerializer(users, many=True).data)
+
+
+class UserRoleView(APIView):
+    """Admin: change a user's role or activate/deactivate the account."""
+
+    permission_classes = [roles_required(Role.ADMIN)]
+
+    @extend_schema(request=RoleUpdateSerializer, responses=UserSerializer, tags=["admin"], summary="Change a user's role (admin)")
+    def patch(self, request, user_id):
+        target = get_object_or_404(User, pk=user_id)
+        serializer = RoleUpdateSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        user = UserAdminService.change_role(actor=request.user, target=target, **serializer.validated_data)
+        return Response(UserSerializer(user).data)

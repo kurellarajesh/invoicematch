@@ -1,6 +1,8 @@
 """Data-access layer: the only place in the accounts app that talks to the ORM for users."""
 from typing import Optional
 
+from django.db import models
+
 from rest_framework_simplejwt.token_blacklist.models import BlacklistedToken, OutstandingToken
 
 from apps.accounts.models import Role, User
@@ -43,3 +45,18 @@ class UserRepository:
         """Blacklist every outstanding refresh token, which ends all of the user's sessions."""
         for token in OutstandingToken.objects.filter(user=user):
             BlacklistedToken.objects.get_or_create(token=token)
+
+    @staticmethod
+    def list_users(*, search: str = "", role: str = ""):
+        qs = User.objects.all()
+        if search:
+            qs = qs.filter(
+                models.Q(email__icontains=search) | models.Q(first_name__icontains=search) | models.Q(last_name__icontains=search)
+            )
+        if role:
+            qs = qs.filter(role=role)
+        return qs
+
+    @staticmethod
+    def count_active_admins() -> int:
+        return User.objects.filter(role=Role.ADMIN, is_active=True).count()

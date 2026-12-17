@@ -88,3 +88,19 @@ class PasswordResetService:
             raise ValidationError({"new_password": list(exc.messages)})
         UserRepository.set_password(user, new_password)  # changing the hash also invalidates this token
         UserRepository.revoke_all_refresh_tokens(user)
+
+
+class UserAdminService:
+    @staticmethod
+    def change_role(*, actor: User, target: User, role: str, is_active=None) -> User:
+        """Admin-only. Guards against locking the platform out of its last administrator."""
+        losing_admin = target.role == Role.ADMIN and (role != Role.ADMIN or is_active is False)
+        if losing_admin and UserRepository.count_active_admins() <= 1:
+            raise ConflictError("Cannot demote or deactivate the last active administrator.")
+        if target.pk == actor.pk and role != Role.ADMIN:
+            raise ConflictError("Administrators cannot remove their own admin role.")
+        fields = {"role": role}
+        if is_active is not None:
+            fields["is_active"] = is_active
+        logger.info("User id=%s role changed %s -> %s by admin id=%s", target.pk, target.role, role, actor.pk)
+        return UserRepository.update_profile(target, **fields)
