@@ -1,17 +1,19 @@
-from drf_spectacular.utils import extend_schema
+from drf_spectacular.utils import OpenApiParameter, extend_schema
+from rest_framework import viewsets
+from rest_framework.decorators import action
 from rest_framework.exceptions import NotFound
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.accounts.models import Role
-from apps.core.permissions import roles_required
+from apps.core.permissions import read_any_write_roles, roles_required
 from apps.invoices.repositories import InvoiceRepository
 from apps.invoices.serializers import InvoiceSerializer
 from apps.matching.models import MatchException
-from apps.matching.repositories import MatchingRuleRepository
-from apps.matching.serializers import MatchExceptionSerializer, MatchingRuleSerializer
-from apps.matching.services import MatchingRuleService, MatchingService
+from apps.matching.repositories import MatchExceptionRepository, MatchingRuleRepository
+from apps.matching.serializers import MatchExceptionSerializer, MatchingRuleSerializer, ResolveExceptionSerializer
+from apps.matching.services import ExceptionService, MatchingRuleService, MatchingService
 
 
 class RunMatchView(APIView):
@@ -46,3 +48,43 @@ class MatchingRuleView(APIView):
         serializer.is_valid(raise_exception=True)
         rule = MatchingRuleService.update(rule, actor=request.user, **serializer.validated_data)
         return Response(MatchingRuleSerializer(rule).data)
+
+
+class MatchExceptionViewSet(viewsets.GenericViewSet):
+    """The exception queue. Everyone signed in can read; Admin and AP Clerk can resolve."""
+
+    serializer_class = MatchExceptionSerializer
+    queryset = MatchException.objects.all()
+    permission_classes = [read_any_write_roles(Role.ADMIN, Role.AP_CLERK)]
+
+    def _get(self, pk):
+        exception = MatchExceptionRepository.get(pk)
+        if exception is None:
+            raise NotFound("Exception not found.")
+        return exception
+
+    @extend_schema(
+        tags=["exceptions"],
+        parameters=[OpenApiParameter("status", str), OpenApiParameter("code", str), OpenApiParameter("invoice", int)],
+        summary="List matching exceptions",
+    )
+    def list(self, request):
+        q = request.query_params
+        invoice = q.get("invoice")
+        qs = MatchExceptionRepository.list(
+            status=q.get("status", ""), code=q.get("code", ""), invoice_id=int(invoice) if invoice and invoice.isdigit() else None
+        )
+        page = self.paginate_queryset(qs)
+        return self.get_paginated_response(self.get_serializer(page, many=True).data)
+
+    @extend_schema(tags=["exceptions"], summary="Get an exception")
+    def retrieve(self, request, pk=None):
+        return Response(self.get_serializer(self._get(pk)).data)
+
+    @extend_schema(tags=["exceptions"], request=ResolveExceptionSerializer, summary="Resolve an exception with a note")
+    @action(detail=True, methods=["post"])
+    def resolve(self, request, pk=None):
+        serializer = ResolveExceptionSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        exception = ExceptionService.resolve(self._get(pk), actor=request.user, **serializer.validated_data)
+        return Response(self.get_serializer(exception).data)

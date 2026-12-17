@@ -1,4 +1,5 @@
 from decimal import Decimal
+from typing import Optional
 
 from django.db.models import Sum
 
@@ -39,3 +40,30 @@ class MatchExceptionRepository:
         """A re-run replaces still-open exceptions; resolved ones stay as history."""
         MatchException.objects.filter(invoice=invoice, status=MatchException.Status.OPEN).delete()
         return MatchException.objects.bulk_create([MatchException(invoice=invoice, **row) for row in rows])
+
+
+    @staticmethod
+    def list(*, status: str = "", code: str = "", invoice_id: Optional[int] = None):
+        qs = MatchException.objects.select_related("invoice_line", "invoice")
+        if status:
+            qs = qs.filter(status=status)
+        if code:
+            qs = qs.filter(code=code)
+        if invoice_id:
+            qs = qs.filter(invoice_id=invoice_id)
+        return qs
+
+    @staticmethod
+    def get(exception_id: int) -> Optional[MatchException]:
+        return MatchException.objects.select_related("invoice_line", "invoice").filter(pk=exception_id).first()
+
+    @staticmethod
+    def open_count(invoice: Invoice) -> int:
+        return MatchException.objects.filter(invoice=invoice, status=MatchException.Status.OPEN).count()
+
+    @staticmethod
+    def save(exception: MatchException, **fields) -> MatchException:
+        for name, value in fields.items():
+            setattr(exception, name, value)
+        exception.save()
+        return exception

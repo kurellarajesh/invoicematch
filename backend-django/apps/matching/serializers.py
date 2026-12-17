@@ -20,3 +20,7 @@ class MatchingRuleSerializer(serializers.ModelSerializer):
         model = MatchingRule
         fields = ["quantity_tolerance_pct", "price_tolerance_pct", "updated_at"]
         read_only_fields = ["updated_at"]
+
+
+class ResolveExceptionSerializer(serializers.Serializer):
+    note = serializers.CharField(max_length=1000)
