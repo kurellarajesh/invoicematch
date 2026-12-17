@@ -1,5 +1,8 @@
+from decimal import Decimal
+
 from django.conf import settings
 from django.db import models
+from django.utils import timezone
 
 
 class Vendor(models.Model):
@@ -24,3 +27,62 @@ class Vendor(models.Model):
 
     def __str__(self):
         return f"{self.code} - {self.name}"
+
+
+TWO_PLACES = Decimal("0.01")
+
+
+class PurchaseOrder(models.Model):
+    class Status(models.TextChoices):
+        DRAFT = "DRAFT", "Draft"
+        ISSUED = "ISSUED", "Issued"
+        PARTIALLY_RECEIVED = "PARTIALLY_RECEIVED", "Partially received"
+        FULLY_RECEIVED = "FULLY_RECEIVED", "Fully received"
+        CANCELLED = "CANCELLED", "Cancelled"
+
+    po_number = models.CharField(max_length=30, unique=True, blank=True)
+    vendor = models.ForeignKey(Vendor, on_delete=models.PROTECT, related_name="purchase_orders")
+    status = models.CharField(max_length=20, choices=Status.choices, default=Status.DRAFT, db_index=True)
+    order_date = models.DateField(default=timezone.localdate)
+    expected_date = models.DateField(null=True, blank=True)
+    currency = models.CharField(max_length=3, default="INR")
+    notes = models.TextField(blank=True)
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, on_delete=models.SET_NULL, related_name="purchase_orders_created"
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+
+    def __str__(self):
+        return self.po_number or f"PO#{self.pk}"
+
+    @property
+    def total_amount(self) -> Decimal:
+        return sum((line.line_total for line in self.lines.all()), Decimal("0.00"))
+
+
+class PurchaseOrderLine(models.Model):
+    purchase_order = models.ForeignKey(PurchaseOrder, on_delete=models.CASCADE, related_name="lines")
+    line_number = models.PositiveSmallIntegerField()
+    description = models.CharField(max_length=255)
+    unit = models.CharField(max_length=10, default="EA")
+    quantity = models.DecimalField(max_digits=12, decimal_places=3)
+    unit_price = models.DecimalField(max_digits=12, decimal_places=2)
+
+    class Meta:
+        ordering = ["line_number"]
+        constraints = [
+            models.UniqueConstraint(fields=["purchase_order", "line_number"], name="uniq_po_line_number"),
+            models.CheckConstraint(condition=models.Q(quantity__gt=0), name="po_line_quantity_positive"),
+            models.CheckConstraint(condition=models.Q(unit_price__gte=0), name="po_line_price_non_negative"),
+        ]
+
+    @property
+    def line_total(self) -> Decimal:
+        return (self.quantity * self.unit_price).quantize(TWO_PLACES)
+
+    def __str__(self):
+        return f"{self.purchase_order_id}-{self.line_number}"

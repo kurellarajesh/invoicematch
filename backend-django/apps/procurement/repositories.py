@@ -2,7 +2,7 @@ from typing import Optional
 
 from django.db.models import Q
 
-from apps.procurement.models import Vendor
+from apps.procurement.models import PurchaseOrder, PurchaseOrderLine, Vendor
 
 
 class VendorRepository:
@@ -36,3 +36,47 @@ class VendorRepository:
             setattr(vendor, name, value)
         vendor.save()
         return vendor
+
+
+class PurchaseOrderRepository:
+    @staticmethod
+    def _base():
+        return PurchaseOrder.objects.select_related("vendor").prefetch_related("lines")
+
+    @staticmethod
+    def list(*, status: str = "", vendor_id: Optional[int] = None, search: str = ""):
+        qs = PurchaseOrderRepository._base()
+        if status:
+            qs = qs.filter(status=status)
+        if vendor_id:
+            qs = qs.filter(vendor_id=vendor_id)
+        if search:
+            qs = qs.filter(Q(po_number__icontains=search) | Q(vendor__name__icontains=search))
+        return qs
+
+    @staticmethod
+    def get(po_id: int) -> Optional[PurchaseOrder]:
+        return PurchaseOrderRepository._base().filter(pk=po_id).first()
+
+    @staticmethod
+    def create(**fields) -> PurchaseOrder:
+        return PurchaseOrder.objects.create(**fields)
+
+    @staticmethod
+    def set_number(po: PurchaseOrder, number: str) -> None:
+        po.po_number = number
+        po.save(update_fields=["po_number"])
+
+    @staticmethod
+    def replace_lines(po: PurchaseOrder, lines: list) -> None:
+        po.lines.all().delete()
+        PurchaseOrderLine.objects.bulk_create(
+            [PurchaseOrderLine(purchase_order=po, line_number=i, **line) for i, line in enumerate(lines, start=1)]
+        )
+
+    @staticmethod
+    def save(po: PurchaseOrder, **fields) -> PurchaseOrder:
+        for name, value in fields.items():
+            setattr(po, name, value)
+        po.save()
+        return po

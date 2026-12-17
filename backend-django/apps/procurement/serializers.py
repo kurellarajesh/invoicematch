@@ -1,6 +1,8 @@
+from decimal import Decimal
+
 from rest_framework import serializers
 
-from apps.procurement.models import Vendor
+from apps.procurement.models import PurchaseOrder, PurchaseOrderLine, Vendor
 
 
 class VendorSerializer(serializers.ModelSerializer):
@@ -13,3 +15,35 @@ class VendorSerializer(serializers.ModelSerializer):
             "payment_terms_days", "is_active", "created_at", "updated_at",
         ]
         read_only_fields = ["id", "is_active", "created_at", "updated_at"]
+
+
+class PurchaseOrderLineSerializer(serializers.ModelSerializer):
+    quantity = serializers.DecimalField(max_digits=12, decimal_places=3, min_value=Decimal("0.001"))
+    unit_price = serializers.DecimalField(max_digits=12, decimal_places=2, min_value=Decimal("0"))
+    line_total = serializers.DecimalField(max_digits=14, decimal_places=2, read_only=True)
+
+    class Meta:
+        model = PurchaseOrderLine
+        fields = ["id", "line_number", "description", "unit", "quantity", "unit_price", "line_total"]
+        read_only_fields = ["id", "line_number", "line_total"]
+
+
+class PurchaseOrderSerializer(serializers.ModelSerializer):
+    vendor = serializers.PrimaryKeyRelatedField(queryset=Vendor.objects.all())
+    vendor_name = serializers.CharField(source="vendor.name", read_only=True)
+    lines = PurchaseOrderLineSerializer(many=True, allow_empty=False)
+    total_amount = serializers.DecimalField(max_digits=14, decimal_places=2, read_only=True)
+
+    class Meta:
+        model = PurchaseOrder
+        fields = [
+            "id", "po_number", "vendor", "vendor_name", "status", "order_date", "expected_date",
+            "currency", "notes", "lines", "total_amount", "created_at", "updated_at",
+        ]
+        read_only_fields = ["id", "po_number", "status", "created_at", "updated_at"]
+
+    def validate(self, attrs):
+        order_date, expected = attrs.get("order_date"), attrs.get("expected_date")
+        if order_date and expected and expected < order_date:
+            raise serializers.ValidationError({"expected_date": "Expected date cannot be before the order date."})
+        return attrs

@@ -37,3 +37,20 @@ def viewer():
 @pytest.fixture
 def as_user():
     return client_for
+
+
+@pytest.fixture
+def vendor(db, clerk):
+    from apps.procurement.models import Vendor
+    return Vendor.objects.create(name="Acme Supplies", code="ACME", created_by=clerk)
+
+
+@pytest.fixture
+def po_payload(vendor):
+    return {
+        "vendor": vendor.pk,
+        "lines": [
+            {"description": "Steel rods 12mm", "unit": "KG", "quantity": "100.000", "unit_price": "55.50"},
+            {"description": "Cement bags", "unit": "BAG", "quantity": "40", "unit_price": "380.00"},
+        ],
+    }

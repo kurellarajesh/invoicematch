@@ -4,5 +4,6 @@ from apps.procurement import views
 
 router = DefaultRouter()
 router.register("vendors", views.VendorViewSet, basename="vendor")
+router.register("purchase-orders", views.PurchaseOrderViewSet, basename="purchase-order")
 
 urlpatterns = router.urls
