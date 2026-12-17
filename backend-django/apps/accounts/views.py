@@ -9,13 +9,15 @@ from rest_framework_simplejwt.views import TokenObtainPairView, TokenRefreshView
 
 from apps.accounts.serializers import (
     ChangePasswordSerializer,
+    ForgotPasswordSerializer,
     LoginSerializer,
     LogoutSerializer,
     ProfileUpdateSerializer,
     RegisterSerializer,
+    ResetPasswordSerializer,
     UserSerializer,
 )
-from apps.accounts.services import AccountService, AuthService
+from apps.accounts.services import AccountService, AuthService, PasswordResetService
 
 
 class RegisterView(APIView):
@@ -83,3 +85,28 @@ class ChangePasswordView(APIView):
         serializer.is_valid(raise_exception=True)
         AccountService.change_password(request.user, **serializer.validated_data)
         return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+class ForgotPasswordView(APIView):
+    permission_classes = [AllowAny]
+    authentication_classes: list = []
+
+    @extend_schema(request=ForgotPasswordSerializer, responses={200: None}, tags=["auth"], summary="Request a password reset email")
+    def post(self, request):
+        serializer = ForgotPasswordSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        PasswordResetService.request_reset(serializer.validated_data["email"])
+        # Same response whether or not the account exists (prevents user enumeration).
+        return Response({"detail": "If an account exists for that email, a reset link has been sent."})
+
+
+class ResetPasswordView(APIView):
+    permission_classes = [AllowAny]
+    authentication_classes: list = []
+
+    @extend_schema(request=ResetPasswordSerializer, responses={200: None}, tags=["auth"], summary="Set a new password using a reset link")
+    def post(self, request):
+        serializer = ResetPasswordSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        PasswordResetService.confirm_reset(**serializer.validated_data)
+        return Response({"detail": "Password has been reset. You can now log in."})
