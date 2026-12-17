@@ -1,5 +1,6 @@
 from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework import status, viewsets
+from rest_framework.decorators import action
 from rest_framework.exceptions import NotFound
 from rest_framework.response import Response
 
@@ -7,8 +8,8 @@ from apps.accounts.models import Role
 from apps.core.permissions import read_any_write_roles
 from apps.invoices.models import Invoice
 from apps.invoices.repositories import InvoiceRepository
-from apps.invoices.serializers import InvoiceSerializer
-from apps.invoices.services import InvoiceService
+from apps.invoices.serializers import InvoiceSerializer, RejectInvoiceSerializer
+from apps.invoices.services import InvoiceRejectService, InvoiceService
 
 
 def _int(value):
@@ -55,3 +56,11 @@ class InvoiceViewSet(viewsets.GenericViewSet):
     @extend_schema(tags=["invoices"], summary="Get an invoice")
     def retrieve(self, request, pk=None):
         return Response(self.get_serializer(self._get_invoice(pk)).data)
+
+    @extend_schema(tags=["invoices"], request=RejectInvoiceSerializer, summary="Reject an invoice with a reason")
+    @action(detail=True, methods=["post"])
+    def reject(self, request, pk=None):
+        serializer = RejectInvoiceSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        invoice = InvoiceRejectService.reject(self._get_invoice(pk), actor=request.user, **serializer.validated_data)
+        return Response(self.get_serializer(invoice).data)

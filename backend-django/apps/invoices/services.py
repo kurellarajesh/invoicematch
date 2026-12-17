@@ -49,3 +49,16 @@ class InvoiceService:
         InvoiceRepository.add_lines(invoice, lines)
         logger.info("Invoice %s submitted for %s by user id=%s", invoice.invoice_number, purchase_order.po_number, actor.pk)
         return InvoiceRepository.get(invoice.pk)
+
+
+class InvoiceRejectService:
+    REJECTABLE = (Invoice.Status.SUBMITTED, Invoice.Status.EXCEPTION)
+
+    @staticmethod
+    def reject(invoice: Invoice, *, actor, reason: str) -> Invoice:
+        """Reject an invoice that cannot be paid as billed. Its quantities stop counting as billed."""
+        if invoice.status not in InvoiceRejectService.REJECTABLE:
+            raise ConflictError(f"An invoice in {invoice.status} status cannot be rejected here.")
+        InvoiceRepository.save(invoice, status=Invoice.Status.REJECTED, rejection_reason=reason)
+        logger.info("Invoice %s rejected by user id=%s", invoice.invoice_number, actor.pk)
+        return InvoiceRepository.get(invoice.pk)

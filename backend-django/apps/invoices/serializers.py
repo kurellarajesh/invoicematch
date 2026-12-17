@@ -35,10 +35,10 @@ class InvoiceSerializer(serializers.ModelSerializer):
         model = Invoice
         fields = [
             "id", "invoice_number", "purchase_order", "po_number", "vendor", "vendor_name", "status",
-            "invoice_date", "due_date", "currency", "tax_amount", "notes", "lines", "subtotal", "total_amount",
+            "invoice_date", "due_date", "currency", "tax_amount", "notes", "rejection_reason", "lines", "subtotal", "total_amount",
             "created_at", "updated_at",
         ]
-        read_only_fields = ["id", "vendor", "status", "created_at", "updated_at"]
+        read_only_fields = ["id", "vendor", "status", "rejection_reason", "created_at", "updated_at"]
 
     def validate_invoice_number(self, value):
         return value.strip().upper()
@@ -55,3 +55,7 @@ class InvoiceSerializer(serializers.ModelSerializer):
         if len(po_line_ids) != len(set(po_line_ids)):
             raise serializers.ValidationError({"lines": "A purchase order line can appear only once per invoice."})
         return attrs
+
+
+class RejectInvoiceSerializer(serializers.Serializer):
+    reason = serializers.CharField(max_length=1000)

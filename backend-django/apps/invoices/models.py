@@ -27,6 +27,7 @@ class Invoice(models.Model):
     currency = models.CharField(max_length=3, default="INR")
     tax_amount = models.DecimalField(max_digits=14, decimal_places=2, default=Decimal("0.00"))
     notes = models.TextField(blank=True)
+    rejection_reason = models.TextField(blank=True)
     submitted_by = models.ForeignKey(
         settings.AUTH_USER_MODEL, null=True, on_delete=models.SET_NULL, related_name="invoices_submitted"
     )
