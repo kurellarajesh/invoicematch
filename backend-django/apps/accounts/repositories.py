@@ -1,6 +1,8 @@
 """Data-access layer: the only place in the accounts app that talks to the ORM for users."""
 from typing import Optional
 
+from rest_framework_simplejwt.token_blacklist.models import BlacklistedToken, OutstandingToken
+
 from apps.accounts.models import Role, User
 
 
@@ -23,3 +25,21 @@ class UserRepository:
         return User.objects.create_user(
             email=email, password=password, first_name=first_name, last_name=last_name, phone=phone, role=role
         )
+
+    @staticmethod
+    def update_profile(user: User, **fields) -> User:
+        for name, value in fields.items():
+            setattr(user, name, value)
+        user.save(update_fields=[*fields.keys(), "updated_at"])
+        return user
+
+    @staticmethod
+    def set_password(user: User, raw_password: str) -> None:
+        user.set_password(raw_password)
+        user.save(update_fields=["password", "updated_at"])
+
+    @staticmethod
+    def revoke_all_refresh_tokens(user: User) -> None:
+        """Blacklist every outstanding refresh token, which ends all of the user's sessions."""
+        for token in OutstandingToken.objects.filter(user=user):
+            BlacklistedToken.objects.get_or_create(token=token)
