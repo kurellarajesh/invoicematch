@@ -1,0 +1,51 @@
+import logging
+from datetime import timedelta
+
+from django.db import transaction
+from django.utils import timezone
+from rest_framework.exceptions import ValidationError
+
+from apps.core.exceptions import ConflictError
+from apps.invoices.models import Invoice
+from apps.invoices.repositories import InvoiceRepository
+from apps.procurement.models import PurchaseOrder
+
+logger = logging.getLogger(__name__)
+
+BILLABLE_PO_STATUSES = (
+    PurchaseOrder.Status.ISSUED,
+    PurchaseOrder.Status.PARTIALLY_RECEIVED,
+    PurchaseOrder.Status.FULLY_RECEIVED,
+)
+
+
+class InvoiceService:
+    @staticmethod
+    @transaction.atomic
+    def submit(*, actor, purchase_order: PurchaseOrder, lines: list, invoice_number: str, **data) -> Invoice:
+        if purchase_order.status not in BILLABLE_PO_STATUSES:
+            raise ConflictError(f"Invoices cannot be submitted against a {purchase_order.status} purchase order.")
+        vendor = purchase_order.vendor  # the vendor always comes from the PO, so they can never disagree
+
+        if InvoiceRepository.number_exists(vendor.pk, invoice_number):
+            raise ConflictError(f"Invoice {invoice_number} from {vendor.name} has already been submitted.")
+
+        po_lines = {line.pk: line for line in purchase_order.lines.all()}
+        for item in lines:
+            po_line = po_lines.get(item["po_line"].pk)
+            if po_line is None:
+                raise ValidationError({"lines": [f"Line {item['po_line'].pk} does not belong to {purchase_order.po_number}."]})
+            item.setdefault("description", po_line.description)
+            item["description"] = item["description"] or po_line.description
+
+        data.setdefault("due_date", data["invoice_date"] + timedelta(days=vendor.payment_terms_days))
+        data["due_date"] = data["due_date"] or data["invoice_date"] + timedelta(days=vendor.payment_terms_days)
+        data.setdefault("currency", purchase_order.currency)
+
+        invoice = InvoiceRepository.create(
+            invoice_number=invoice_number, vendor=vendor, purchase_order=purchase_order, submitted_by=actor,
+            created_at=timezone.now(), **data,
+        )
+        InvoiceRepository.add_lines(invoice, lines)
+        logger.info("Invoice %s submitted for %s by user id=%s", invoice.invoice_number, purchase_order.po_number, actor.pk)
+        return InvoiceRepository.get(invoice.pk)

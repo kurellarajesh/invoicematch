@@ -61,3 +61,25 @@ def issued_po(clerk, as_user, po_payload):
     c = as_user(clerk)
     po = c.post("/api/v1/purchase-orders/", po_payload, format="json").json()
     return c.post(f"/api/v1/purchase-orders/{po['id']}/issue/").json()
+
+
+@pytest.fixture
+def received_po(clerk, as_user, issued_po):
+    """An issued PO whose goods have been fully received (ready to be invoiced)."""
+    c = as_user(clerk)
+    lines = [{"po_line": l["id"], "quantity_received": l["quantity"]} for l in issued_po["lines"]]
+    c.post("/api/v1/goods-receipts/", {"purchase_order": issued_po["id"], "lines": lines}, format="json")
+    return c.get(f"/api/v1/purchase-orders/{issued_po['id']}/").json()
+
+
+@pytest.fixture
+def invoice_payload(received_po):
+    """A clean invoice that exactly matches the PO and receipt."""
+    return {
+        "invoice_number": "inv-1001",
+        "purchase_order": received_po["id"],
+        "invoice_date": "2026-01-15",
+        "lines": [
+            {"po_line": l["id"], "quantity": l["quantity"], "unit_price": l["unit_price"]} for l in received_po["lines"]
+        ],
+    }

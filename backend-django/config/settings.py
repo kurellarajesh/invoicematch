@@ -50,6 +50,7 @@ INSTALLED_APPS = [
     # Local apps
     'apps.core',
     'apps.procurement',
+    'apps.invoices',
     'apps.accounts',
 ]
 
