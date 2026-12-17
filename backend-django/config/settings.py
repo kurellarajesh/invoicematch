@@ -51,6 +51,7 @@ INSTALLED_APPS = [
     'apps.core',
     'apps.procurement',
     'apps.invoices',
+    'apps.matching',
     'apps.accounts',
 ]
 

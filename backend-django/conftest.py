@@ -1,3 +1,5 @@
+from datetime import date
+
 import pytest
 from rest_framework.test import APIClient
 
@@ -78,7 +80,7 @@ def invoice_payload(received_po):
     return {
         "invoice_number": "inv-1001",
         "purchase_order": received_po["id"],
-        "invoice_date": "2026-01-15",
+        "invoice_date": date.today().isoformat(),
         "lines": [
             {"po_line": l["id"], "quantity": l["quantity"], "unit_price": l["unit_price"]} for l in received_po["lines"]
         ],

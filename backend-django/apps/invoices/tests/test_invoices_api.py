@@ -18,7 +18,7 @@ def test_submit_invoice_derives_vendor_number_due_date_and_total(clerk, as_user,
     assert body["status"] == "SUBMITTED"
     assert body["invoice_number"] == "INV-1001"  # normalized
     assert body["vendor_name"] == "Acme Supplies"
-    assert body["due_date"] == "2026-02-14"  # invoice date + 30 day vendor terms
+    assert body["due_date"] == (date.today() + timedelta(days=30)).isoformat()  # vendor terms: 30 days
     assert Decimal(body["subtotal"]) == Decimal("20750.00")
     assert [l["line_number"] for l in body["lines"]] == [1, 2]
 
@@ -41,7 +41,7 @@ def test_cannot_invoice_a_draft_po(clerk, as_user, po_payload):
     c = as_user(clerk)
     draft = c.post("/api/v1/purchase-orders/", po_payload, format="json").json()
     payload = {
-        "invoice_number": "X1", "purchase_order": draft["id"], "invoice_date": "2026-01-15",
+        "invoice_number": "X1", "purchase_order": draft["id"], "invoice_date": date.today().isoformat(),
         "lines": [{"po_line": draft["lines"][0]["id"], "quantity": "1", "unit_price": "10"}],
     }
     assert submit(c, payload).status_code == 409
