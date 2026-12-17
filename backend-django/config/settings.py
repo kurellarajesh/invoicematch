@@ -49,6 +49,7 @@ INSTALLED_APPS = [
     'drf_spectacular',
     # Local apps
     'apps.core',
+    'apps.procurement',
     'apps.accounts',
 ]
 
@@ -152,6 +153,7 @@ REST_FRAMEWORK = {
     "DEFAULT_AUTHENTICATION_CLASSES": ("rest_framework_simplejwt.authentication.JWTAuthentication",),
     "DEFAULT_PERMISSION_CLASSES": ("rest_framework.permissions.IsAuthenticated",),
     "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
+    "DEFAULT_PAGINATION_CLASS": "apps.core.pagination.StandardPagination",
     "EXCEPTION_HANDLER": "apps.core.exceptions.custom_exception_handler",
 }
 
