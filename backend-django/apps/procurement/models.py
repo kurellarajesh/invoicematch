@@ -84,5 +84,44 @@ class PurchaseOrderLine(models.Model):
     def line_total(self) -> Decimal:
         return (self.quantity * self.unit_price).quantize(TWO_PLACES)
 
+    @property
+    def received_quantity(self) -> Decimal:
+        return sum((rl.quantity_received for rl in self.receipt_lines.all()), Decimal("0"))
+
+    @property
+    def remaining_quantity(self) -> Decimal:
+        return self.quantity - self.received_quantity
+
     def __str__(self):
         return f"{self.purchase_order_id}-{self.line_number}"
+
+
+class GoodsReceipt(models.Model):
+    """Immutable record that goods against a purchase order physically arrived."""
+
+    receipt_number = models.CharField(max_length=30, unique=True, blank=True)
+    purchase_order = models.ForeignKey(PurchaseOrder, on_delete=models.PROTECT, related_name="receipts")
+    received_date = models.DateField(default=timezone.localdate)
+    notes = models.TextField(blank=True)
+    received_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, on_delete=models.SET_NULL, related_name="receipts_recorded"
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+
+    def __str__(self):
+        return self.receipt_number or f"GR#{self.pk}"
+
+
+class GoodsReceiptLine(models.Model):
+    goods_receipt = models.ForeignKey(GoodsReceipt, on_delete=models.CASCADE, related_name="lines")
+    po_line = models.ForeignKey(PurchaseOrderLine, on_delete=models.PROTECT, related_name="receipt_lines")
+    quantity_received = models.DecimalField(max_digits=12, decimal_places=3)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["goods_receipt", "po_line"], name="uniq_receipt_po_line"),
+            models.CheckConstraint(condition=models.Q(quantity_received__gt=0), name="receipt_qty_positive"),
+        ]

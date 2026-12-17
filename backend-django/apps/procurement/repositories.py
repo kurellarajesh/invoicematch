@@ -2,7 +2,7 @@ from typing import Optional
 
 from django.db.models import Q
 
-from apps.procurement.models import PurchaseOrder, PurchaseOrderLine, Vendor
+from apps.procurement.models import GoodsReceipt, GoodsReceiptLine, PurchaseOrder, PurchaseOrderLine, Vendor
 
 
 class VendorRepository:
@@ -41,7 +41,7 @@ class VendorRepository:
 class PurchaseOrderRepository:
     @staticmethod
     def _base():
-        return PurchaseOrder.objects.select_related("vendor").prefetch_related("lines")
+        return PurchaseOrder.objects.select_related("vendor").prefetch_related("lines__receipt_lines")
 
     @staticmethod
     def list(*, status: str = "", vendor_id: Optional[int] = None, search: str = ""):
@@ -80,3 +80,38 @@ class PurchaseOrderRepository:
             setattr(po, name, value)
         po.save()
         return po
+
+
+class GoodsReceiptRepository:
+    @staticmethod
+    def _base():
+        return GoodsReceipt.objects.select_related("purchase_order", "received_by").prefetch_related("lines")
+
+    @staticmethod
+    def list(*, purchase_order_id: Optional[int] = None):
+        qs = GoodsReceiptRepository._base()
+        if purchase_order_id:
+            qs = qs.filter(purchase_order_id=purchase_order_id)
+        return qs
+
+    @staticmethod
+    def get(receipt_id: int) -> Optional[GoodsReceipt]:
+        return GoodsReceiptRepository._base().filter(pk=receipt_id).first()
+
+    @staticmethod
+    def lock_purchase_order(po_id: int) -> Optional[PurchaseOrder]:
+        """Row-lock the PO so two simultaneous receipts cannot both over-receive."""
+        return PurchaseOrder.objects.select_for_update().filter(pk=po_id).first()
+
+    @staticmethod
+    def create(**fields) -> GoodsReceipt:
+        return GoodsReceipt.objects.create(**fields)
+
+    @staticmethod
+    def set_number(receipt: GoodsReceipt, number: str) -> None:
+        receipt.receipt_number = number
+        receipt.save(update_fields=["receipt_number"])
+
+    @staticmethod
+    def add_lines(receipt: GoodsReceipt, lines: list) -> None:
+        GoodsReceiptLine.objects.bulk_create([GoodsReceiptLine(goods_receipt=receipt, **line) for line in lines])

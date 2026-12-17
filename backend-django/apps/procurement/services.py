@@ -3,8 +3,10 @@ import logging
 from django.db import transaction
 
 from apps.core.exceptions import ConflictError
-from apps.procurement.models import PurchaseOrder, Vendor
-from apps.procurement.repositories import PurchaseOrderRepository, VendorRepository
+from rest_framework.exceptions import NotFound, ValidationError
+
+from apps.procurement.models import GoodsReceipt, PurchaseOrder, Vendor
+from apps.procurement.repositories import GoodsReceiptRepository, PurchaseOrderRepository, VendorRepository
 
 logger = logging.getLogger(__name__)
 
@@ -91,3 +93,44 @@ class PurchaseOrderService:
     @staticmethod
     def cancel(po: PurchaseOrder) -> PurchaseOrder:
         return PurchaseOrderService.transition(po, Status.CANCELLED)
+
+
+class GoodsReceiptService:
+    RECEIVABLE = (Status.ISSUED, Status.PARTIALLY_RECEIVED)
+
+    @staticmethod
+    @transaction.atomic
+    def create(*, actor, purchase_order: PurchaseOrder, lines: list, **data) -> GoodsReceipt:
+        po = GoodsReceiptRepository.lock_purchase_order(purchase_order.pk)
+        if po is None:
+            raise NotFound("Purchase order not found.")
+        if po.status not in GoodsReceiptService.RECEIVABLE:
+            raise ConflictError(f"Goods cannot be received against a {po.status} purchase order.")
+
+        po = PurchaseOrderRepository.get(po.pk)  # reload with prefetched lines and receipts
+        po_lines = {line.pk: line for line in po.lines.all()}
+        seen = set()
+        for item in lines:
+            line = po_lines.get(item["po_line"].pk)
+            if line is None:
+                raise ValidationError({"lines": [f"Line {item['po_line'].pk} does not belong to {po.po_number}."]})
+            if line.pk in seen:
+                raise ValidationError({"lines": [f"Line {line.line_number} appears more than once."]})
+            seen.add(line.pk)
+            if item["quantity_received"] > line.remaining_quantity:
+                raise ConflictError(
+                    f"Line {line.line_number}: only {line.remaining_quantity} remaining to receive, "
+                    f"but {item['quantity_received']} was entered."
+                )
+
+        receipt = GoodsReceiptRepository.create(purchase_order=po, received_by=actor, **data)
+        GoodsReceiptRepository.set_number(receipt, f"GR-{receipt.received_date.year}-{receipt.pk:05d}")
+        GoodsReceiptRepository.add_lines(
+            receipt, [{"po_line_id": i["po_line"].pk, "quantity_received": i["quantity_received"]} for i in lines]
+        )
+
+        po = PurchaseOrderRepository.get(po.pk)
+        fully = all(line.remaining_quantity <= 0 for line in po.lines.all())
+        PurchaseOrderRepository.save(po, status=Status.FULLY_RECEIVED if fully else Status.PARTIALLY_RECEIVED)
+        logger.info("Goods receipt %s recorded for %s by user id=%s", receipt.receipt_number, po.po_number, actor.pk)
+        return GoodsReceiptRepository.get(receipt.pk)

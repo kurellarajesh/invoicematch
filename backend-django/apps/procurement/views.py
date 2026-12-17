@@ -9,9 +9,10 @@ from apps.accounts.models import Role
 from apps.core.permissions import read_any_write_roles
 from apps.procurement.models import Vendor
 from apps.procurement.models import PurchaseOrder
-from apps.procurement.repositories import PurchaseOrderRepository, VendorRepository
-from apps.procurement.serializers import PurchaseOrderSerializer, VendorSerializer
-from apps.procurement.services import PurchaseOrderService, VendorService
+from apps.procurement.models import GoodsReceipt
+from apps.procurement.repositories import GoodsReceiptRepository, PurchaseOrderRepository, VendorRepository
+from apps.procurement.serializers import GoodsReceiptSerializer, PurchaseOrderSerializer, VendorSerializer
+from apps.procurement.services import GoodsReceiptService, PurchaseOrderService, VendorService
 
 WRITE_ROLES = (Role.ADMIN, Role.AP_CLERK)
 
@@ -117,3 +118,32 @@ class PurchaseOrderViewSet(viewsets.GenericViewSet):
     @action(detail=True, methods=["post"])
     def cancel(self, request, pk=None):
         return Response(self.get_serializer(PurchaseOrderService.cancel(self._get_po(pk))).data)
+
+
+class GoodsReceiptViewSet(viewsets.GenericViewSet):
+    """Goods receipts are immutable once recorded: create and read only."""
+
+    serializer_class = GoodsReceiptSerializer
+    queryset = GoodsReceipt.objects.all()
+    permission_classes = [read_any_write_roles(*WRITE_ROLES)]
+
+    @extend_schema(tags=["goods-receipts"], parameters=[OpenApiParameter("purchase_order", int)], summary="List goods receipts")
+    def list(self, request):
+        po = request.query_params.get("purchase_order")
+        qs = GoodsReceiptRepository.list(purchase_order_id=int(po) if po and po.isdigit() else None)
+        page = self.paginate_queryset(qs)
+        return self.get_paginated_response(self.get_serializer(page, many=True).data)
+
+    @extend_schema(tags=["goods-receipts"], summary="Record a goods receipt")
+    def create(self, request):
+        serializer = self.get_serializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        receipt = GoodsReceiptService.create(actor=request.user, **serializer.validated_data)
+        return Response(self.get_serializer(receipt).data, status=status.HTTP_201_CREATED)
+
+    @extend_schema(tags=["goods-receipts"], summary="Get a goods receipt")
+    def retrieve(self, request, pk=None):
+        receipt = GoodsReceiptRepository.get(pk)
+        if receipt is None:
+            raise NotFound("Goods receipt not found.")
+        return Response(self.get_serializer(receipt).data)

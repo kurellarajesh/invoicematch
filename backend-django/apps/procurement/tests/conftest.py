@@ -54,3 +54,10 @@ def po_payload(vendor):
             {"description": "Cement bags", "unit": "BAG", "quantity": "40", "unit_price": "380.00"},
         ],
     }
+
+
+@pytest.fixture
+def issued_po(clerk, as_user, po_payload):
+    c = as_user(clerk)
+    po = c.post("/api/v1/purchase-orders/", po_payload, format="json").json()
+    return c.post(f"/api/v1/purchase-orders/{po['id']}/issue/").json()
