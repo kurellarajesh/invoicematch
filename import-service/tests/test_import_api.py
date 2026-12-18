@@ -15,6 +15,7 @@ class FakeDjango:
 
     def __init__(self):
         self.calls, self.next_id, self.in_flight, self.max_in_flight = [], 100, 0, 0
+        self.numbers = {}  # invoice id -> invoice number, to check the matching order
         self.down, self.match_fails = False, False
 
     async def __call__(self, request: httpx.Request) -> httpx.Response:
@@ -35,7 +36,11 @@ class FakeDjango:
             return httpx.Response(409, json={"error": {"code": "conflict", "message": "Invoice DUP has already been submitted.", "details": {}}})
         if '"BADPO"' in body:
             return httpx.Response(400, json={"error": {"code": "validation_error", "message": "Validation failed.", "details": {"lines": ["wrong PO"]}}})
+        number = __import__("json").loads(body)["invoice_number"]
+        if number.startswith("SLOW-"):  # earlier rows answer later, so creation finishes out of file order
+            await asyncio.sleep((10 - int(number.split("-")[1])) * 0.004)
         self.next_id += 1
+        self.numbers[self.next_id] = number
         return httpx.Response(201, json={"id": self.next_id})
 
 
@@ -135,3 +140,17 @@ async def test_oversized_upload_is_rejected(client, token, django, monkeypatch):
 async def test_missing_file_is_a_422(client, token):
     resp = await client.post("/v1/imports/invoices", headers={"Authorization": f"Bearer {token()}"})
     assert resp.status_code == 422 and resp.json()["error"]["code"] == "validation_error"
+
+
+async def test_invoices_of_one_po_are_matched_in_file_order_despite_out_of_order_creation(client, token, django):
+    rows = [f"SLOW-{n},5,2026-01-15,11,10,5.00" for n in range(1, 7)]
+    await upload(client, token(), rows, params={"auto_match": "true"})
+    matched_order = [django.numbers[int(c[1].split("/")[-3])] for c in django.calls if c[1].endswith("/match/")]
+    assert matched_order == [f"SLOW-{n}" for n in range(1, 7)]
+
+
+async def test_different_pos_are_matched_in_parallel(client, token, django):
+    rows = [f"INV-{n},{n},2026-01-15,11,10,5.00" for n in range(1, 5)]  # four different POs
+    body = (await upload(client, token(), rows, params={"auto_match": "true"})).json()
+    assert body["created"] == 4 and all(r["match_status"] == "MATCHED" for r in body["results"])
+    assert django.max_in_flight > 1
