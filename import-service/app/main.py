@@ -3,6 +3,7 @@ import logging
 from fastapi import FastAPI
 
 from app.errors import register_error_handlers
+from app.routers_imports import router as imports_router
 from app.routers_system import router as system_router
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s [%(name)s] %(message)s")
@@ -14,6 +15,7 @@ app = FastAPI(
 )
 register_error_handlers(app)
 app.include_router(system_router)
+app.include_router(imports_router)
 
 
 @app.get("/health", tags=["system"], summary="Liveness check")
