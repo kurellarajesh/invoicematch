@@ -54,6 +54,7 @@ INSTALLED_APPS = [
     'apps.matching',
     'apps.approvals',
     'apps.audit',
+    'apps.dashboard',
     'apps.accounts',
 ]
 
