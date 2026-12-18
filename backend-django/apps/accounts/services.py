@@ -11,6 +11,7 @@ from django.utils.http import urlsafe_base64_decode, urlsafe_base64_encode
 from rest_framework.exceptions import ValidationError
 from rest_framework_simplejwt.tokens import RefreshToken
 
+from apps.audit.services import record_event
 from apps.accounts.models import Role, User
 from apps.accounts.repositories import UserRepository
 from apps.core.exceptions import ConflictError
@@ -103,4 +104,6 @@ class UserAdminService:
         if is_active is not None:
             fields["is_active"] = is_active
         logger.info("User id=%s role changed %s -> %s by admin id=%s", target.pk, target.role, role, actor.pk)
+        record_event(actor, "user.role_changed", "user", target.pk, f"{target.email}: {target.role} -> {role}",
+                     {"from": target.role, "to": role, "is_active": is_active})
         return UserRepository.update_profile(target, **fields)

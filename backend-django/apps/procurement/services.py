@@ -2,6 +2,7 @@ import logging
 
 from django.db import transaction
 
+from apps.audit.services import record_event
 from apps.core.exceptions import ConflictError
 from rest_framework.exceptions import NotFound, ValidationError
 
@@ -19,6 +20,7 @@ class VendorService:
             raise ConflictError(f"A vendor with code {data['code']} already exists.")
         vendor = VendorRepository.create(created_by=actor, **data)
         logger.info("Vendor %s created by user id=%s", vendor.code, actor.pk)
+        record_event(actor, "vendor.created", "vendor", vendor.pk, f"Vendor {vendor.code} created", {"name": vendor.name})
         return vendor
 
     @staticmethod
@@ -62,6 +64,7 @@ class PurchaseOrderService:
         PurchaseOrderRepository.set_number(po, f"PO-{po.order_date.year}-{po.pk:05d}")
         PurchaseOrderRepository.replace_lines(po, lines)
         logger.info("Purchase order %s created by user id=%s", po.po_number, actor.pk)
+        record_event(actor, "po.created", "purchase_order", po.pk, f"Purchase order {po.po_number} created", {"vendor": vendor.name})
         return PurchaseOrderRepository.get(po.pk)
 
     @staticmethod
@@ -77,22 +80,23 @@ class PurchaseOrderService:
         return PurchaseOrderRepository.get(po.pk)
 
     @staticmethod
-    def transition(po: PurchaseOrder, new_status: str) -> PurchaseOrder:
+    def transition(po: PurchaseOrder, new_status: str, actor=None) -> PurchaseOrder:
         if new_status not in PO_TRANSITIONS[po.status]:
             raise ConflictError(f"Cannot move a purchase order from {po.status} to {new_status}.")
         if new_status == Status.ISSUED and not po.lines.exists():
             raise ConflictError("A purchase order needs at least one line before it can be issued.")
         PurchaseOrderRepository.save(po, status=new_status)
         logger.info("Purchase order %s -> %s", po.po_number, new_status)
+        record_event(actor, f"po.{new_status.lower()}", "purchase_order", po.pk, f"Purchase order {po.po_number} -> {new_status}")
         return PurchaseOrderRepository.get(po.pk)
 
     @staticmethod
-    def issue(po: PurchaseOrder) -> PurchaseOrder:
-        return PurchaseOrderService.transition(po, Status.ISSUED)
+    def issue(po: PurchaseOrder, actor=None) -> PurchaseOrder:
+        return PurchaseOrderService.transition(po, Status.ISSUED, actor)
 
     @staticmethod
-    def cancel(po: PurchaseOrder) -> PurchaseOrder:
-        return PurchaseOrderService.transition(po, Status.CANCELLED)
+    def cancel(po: PurchaseOrder, actor=None) -> PurchaseOrder:
+        return PurchaseOrderService.transition(po, Status.CANCELLED, actor)
 
 
 class GoodsReceiptService:
@@ -133,4 +137,5 @@ class GoodsReceiptService:
         fully = all(line.remaining_quantity <= 0 for line in po.lines.all())
         PurchaseOrderRepository.save(po, status=Status.FULLY_RECEIVED if fully else Status.PARTIALLY_RECEIVED)
         logger.info("Goods receipt %s recorded for %s by user id=%s", receipt.receipt_number, po.po_number, actor.pk)
+        record_event(actor, "receipt.created", "purchase_order", po.pk, f"Goods receipt {receipt.receipt_number} recorded for {po.po_number}")
         return GoodsReceiptRepository.get(receipt.pk)

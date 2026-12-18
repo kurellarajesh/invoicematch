@@ -5,6 +5,7 @@ from django.db import transaction
 from django.utils import timezone
 from rest_framework.exceptions import NotFound, PermissionDenied
 
+from apps.audit.services import record_event
 from apps.accounts.models import Role
 from apps.approvals.models import InvoiceApproval
 from apps.approvals.repositories import ApprovalRepository
@@ -34,6 +35,8 @@ class ApprovalService:
         ApprovalRepository.create_levels(invoice, levels)
         InvoiceRepository.save(invoice, status=Invoice.Status.PENDING_APPROVAL)
         logger.info("Invoice %s sent for approval (levels=%s) by user id=%s", invoice.invoice_number, levels, actor.pk)
+        record_event(actor, "invoice.sent_for_approval", "invoice", invoice.pk,
+                     f"Invoice {invoice.invoice_number} sent for approval", {"levels": levels})
         return InvoiceRepository.get(invoice.pk)
 
     @staticmethod
@@ -57,6 +60,8 @@ class ApprovalService:
         now = timezone.now()
         if approve:
             ApprovalRepository.save(step, decision=InvoiceApproval.Decision.APPROVED, approver=actor, comment=comment, decided_at=now)
+            record_event(actor, "invoice.approved_level", "invoice", invoice.pk,
+                         f"Level {step.level} approved", {"level": step.level, "comment": comment})
             if ApprovalRepository.pending_count(invoice) == 0:
                 InvoiceRepository.save(invoice, status=Invoice.Status.APPROVED)
                 logger.info("Invoice %s fully approved", invoice.invoice_number)
@@ -65,6 +70,8 @@ class ApprovalService:
             ApprovalRepository.cancel_remaining(invoice)
             InvoiceRepository.save(invoice, status=Invoice.Status.REJECTED, rejection_reason=comment)
             logger.info("Invoice %s declined at level %s by user id=%s", invoice.invoice_number, step.level, actor.pk)
+            record_event(actor, "invoice.declined", "invoice", invoice.pk,
+                         f"Invoice {invoice.invoice_number} declined at level {step.level}", {"level": step.level, "reason": comment})
         return InvoiceRepository.get(invoice.pk)
 
     @staticmethod

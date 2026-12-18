@@ -112,12 +112,12 @@ class PurchaseOrderViewSet(viewsets.GenericViewSet):
     @extend_schema(tags=["purchase-orders"], summary="Issue a draft purchase order", request=None)
     @action(detail=True, methods=["post"])
     def issue(self, request, pk=None):
-        return Response(self.get_serializer(PurchaseOrderService.issue(self._get_po(pk))).data)
+        return Response(self.get_serializer(PurchaseOrderService.issue(self._get_po(pk), request.user)).data)
 
     @extend_schema(tags=["purchase-orders"], summary="Cancel a purchase order", request=None)
     @action(detail=True, methods=["post"])
     def cancel(self, request, pk=None):
-        return Response(self.get_serializer(PurchaseOrderService.cancel(self._get_po(pk))).data)
+        return Response(self.get_serializer(PurchaseOrderService.cancel(self._get_po(pk), request.user)).data)
 
 
 class GoodsReceiptViewSet(viewsets.GenericViewSet):

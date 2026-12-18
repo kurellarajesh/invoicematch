@@ -4,6 +4,7 @@ from decimal import Decimal
 from django.db import transaction
 from django.utils import timezone
 
+from apps.audit.services import record_event
 from apps.core.exceptions import ConflictError
 from apps.invoices.models import Invoice
 from apps.invoices.repositories import InvoiceRepository
@@ -69,6 +70,9 @@ class MatchingService:
             "Invoice %s matched by user id=%s: %s (%d discrepancies)",
             invoice.invoice_number, actor.pk, new_status, len(outcome.discrepancies),
         )
+        record_event(actor, "invoice.matched", "invoice", invoice.pk,
+                     f"Invoice {invoice.invoice_number} matched: {new_status}",
+                     {"result": new_status, "discrepancies": [d.code for d in outcome.discrepancies]})
         return InvoiceRepository.get(invoice.pk)
 
 
@@ -76,6 +80,8 @@ class MatchingRuleService:
     @staticmethod
     def update(rule: MatchingRule, *, actor, **fields) -> MatchingRule:
         logger.info("Matching rules changed by admin id=%s: %s", actor.pk, fields)
+        record_event(actor, "rules.updated", "matching_rule", rule.pk, "Matching rules changed",
+                     {k: str(v) for k, v in fields.items()})
         return MatchingRuleRepository.update(rule, updated_by=actor, **fields)
 
 
@@ -98,4 +104,6 @@ class ExceptionService:
             InvoiceRepository.save(invoice, status=Invoice.Status.MATCHED)
             logger.info("Invoice %s cleared: all exceptions resolved", invoice.invoice_number)
         logger.info("Exception id=%s (%s) resolved by user id=%s", exception.pk, exception.code, actor.pk)
+        record_event(actor, "exception.resolved", "invoice", invoice.pk,
+                     f"Exception {exception.code} resolved on invoice {invoice.invoice_number}", {"note": note})
         return MatchExceptionRepository.get(exception.pk)

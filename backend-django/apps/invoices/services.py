@@ -5,6 +5,7 @@ from django.db import transaction
 from django.utils import timezone
 from rest_framework.exceptions import ValidationError
 
+from apps.audit.services import record_event
 from apps.core.exceptions import ConflictError
 from apps.invoices.models import Invoice
 from apps.invoices.repositories import InvoiceRepository
@@ -48,6 +49,9 @@ class InvoiceService:
         )
         InvoiceRepository.add_lines(invoice, lines)
         logger.info("Invoice %s submitted for %s by user id=%s", invoice.invoice_number, purchase_order.po_number, actor.pk)
+        record_event(actor, "invoice.submitted", "invoice", invoice.pk,
+                     f"Invoice {invoice.invoice_number} submitted against {purchase_order.po_number}",
+                     {"vendor": vendor.name, "po": purchase_order.po_number})
         return InvoiceRepository.get(invoice.pk)
 
 
@@ -61,4 +65,6 @@ class InvoiceRejectService:
             raise ConflictError(f"An invoice in {invoice.status} status cannot be rejected here.")
         InvoiceRepository.save(invoice, status=Invoice.Status.REJECTED, rejection_reason=reason)
         logger.info("Invoice %s rejected by user id=%s", invoice.invoice_number, actor.pk)
+        record_event(actor, "invoice.rejected", "invoice", invoice.pk,
+                     f"Invoice {invoice.invoice_number} rejected", {"reason": reason})
         return InvoiceRepository.get(invoice.pk)
