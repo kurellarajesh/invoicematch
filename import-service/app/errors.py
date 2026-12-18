@@ -1,8 +1,9 @@
 """One error shape for the whole service, matching the Django API:
 {"error": {"code": ..., "message": ..., "details": ...}}"""
-from fastapi import FastAPI, HTTPException, Request
+from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from starlette.exceptions import HTTPException
 
 CODES = {400: "validation_error", 401: "not_authenticated", 403: "permission_denied", 404: "not_found",
          413: "payload_too_large", 422: "validation_error", 502: "upstream_error", 503: "upstream_unavailable"}
