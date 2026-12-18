@@ -44,6 +44,10 @@ class MatchingService:
     @staticmethod
     @transaction.atomic
     def run(invoice: Invoice, *, actor) -> Invoice:
+        # Serialize matching per purchase order. Without this lock, two invoices billing the same PO line
+        # could be matched at the same instant, both see "nothing billed yet", and both pass (double payment).
+        MatchingQueries.lock_purchase_order(invoice.purchase_order_id)
+        invoice = InvoiceRepository.get(invoice.pk)  # reload under the lock: status and receipts may have changed
         if invoice.status not in MATCHABLE:
             raise ConflictError(f"An invoice in {invoice.status} status cannot be matched.")
 

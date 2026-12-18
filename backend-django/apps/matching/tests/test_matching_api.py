@@ -118,3 +118,15 @@ def test_invoice_dated_before_the_po_is_flagged(clerk, as_user, invoice_payload)
     body = as_user(clerk).post(match_url(inv["id"])).json()
     assert [e["code"] for e in body["exceptions"]] == ["INVOICE_BEFORE_PO"]
     assert body["exceptions"][0]["line_number"] is None
+
+
+def test_unmatched_and_exception_invoices_do_not_block_each_other(clerk, as_user, invoice_payload):
+    c = as_user(clerk)
+    submitted_only = submit(c, invoice_payload)  # never matched: has not claimed the goods
+    bad = {**invoice_payload, "invoice_number": "INV-BAD"}
+    bad["lines"] = [{**l, "unit_price": "999.00"} for l in invoice_payload["lines"]]
+    in_exception = submit(c, bad)
+    assert c.post(match_url(in_exception["id"])).json()["invoice"]["status"] == "EXCEPTION"
+    third = submit(c, {**invoice_payload, "invoice_number": "INV-1003"})
+    assert c.post(match_url(third["id"])).json()["invoice"]["status"] == "MATCHED"
+    assert submitted_only["status"] == "SUBMITTED"

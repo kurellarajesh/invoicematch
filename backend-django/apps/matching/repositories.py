@@ -4,7 +4,11 @@ from typing import Optional
 from django.db.models import Sum
 
 from apps.invoices.models import Invoice, InvoiceLine
+from apps.procurement.models import PurchaseOrder
 from apps.matching.models import MatchException, MatchingRule
+
+
+CLAIMING_STATUSES = (Invoice.Status.MATCHED, Invoice.Status.PENDING_APPROVAL, Invoice.Status.APPROVED)
 
 
 class MatchingRuleRepository:
@@ -23,12 +27,20 @@ class MatchingRuleRepository:
 
 class MatchingQueries:
     @staticmethod
+    def lock_purchase_order(po_id: int) -> None:
+        """Row-lock the PO so invoices against the same PO are matched one at a time."""
+        PurchaseOrder.objects.select_for_update().get(pk=po_id)
+
+    @staticmethod
     def previously_invoiced_qty(po_line_id: int, exclude_invoice_id: int) -> Decimal:
-        """Quantity already billed on this PO line by other invoices that were not rejected."""
+        """Quantity on this PO line already claimed by other invoices.
+
+        Only invoices that have passed matching count (Matched, Pending approval, Approved). Invoices that are
+        merely submitted, in exception, or rejected have not claimed the goods, so they must not block others.
+        """
         total = (
-            InvoiceLine.objects.filter(po_line_id=po_line_id)
+            InvoiceLine.objects.filter(po_line_id=po_line_id, invoice__status__in=CLAIMING_STATUSES)
             .exclude(invoice_id=exclude_invoice_id)
-            .exclude(invoice__status=Invoice.Status.REJECTED)
             .aggregate(total=Sum("quantity"))["total"]
         )
         return total or Decimal("0")

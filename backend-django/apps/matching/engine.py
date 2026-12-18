@@ -47,7 +47,7 @@ class LineFacts:
     po_unit_price: Decimal
     po_qty: Decimal
     received_qty: Decimal
-    previously_invoiced_qty: Decimal = ZERO  # quantity already billed on earlier, non-rejected invoices
+    previously_invoiced_qty: Decimal = ZERO  # quantity already claimed by earlier invoices that passed matching
 
 
 @dataclass(frozen=True)
