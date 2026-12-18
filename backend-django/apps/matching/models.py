@@ -18,6 +18,11 @@ class MatchingRule(models.Model):
         max_digits=5, decimal_places=2, default=Decimal("1.00"),
         validators=[MinValueValidator(Decimal("0")), MaxValueValidator(Decimal("100"))],
     )
+    second_approval_threshold = models.DecimalField(
+        max_digits=14, decimal_places=2, default=Decimal("50000.00"),
+        help_text="Invoices with a total above this amount need a second, administrator-level approval.",
+        validators=[MinValueValidator(Decimal("0"))],
+    )
     updated_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, on_delete=models.SET_NULL, related_name="+")
     updated_at = models.DateTimeField(auto_now=True)
 

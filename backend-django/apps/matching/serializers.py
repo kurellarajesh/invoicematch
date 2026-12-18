@@ -18,7 +18,7 @@ class MatchExceptionSerializer(serializers.ModelSerializer):
 class MatchingRuleSerializer(serializers.ModelSerializer):
     class Meta:
         model = MatchingRule
-        fields = ["quantity_tolerance_pct", "price_tolerance_pct", "updated_at"]
+        fields = ["quantity_tolerance_pct", "price_tolerance_pct", "second_approval_threshold", "updated_at"]
         read_only_fields = ["updated_at"]
 
 
