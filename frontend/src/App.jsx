@@ -5,6 +5,9 @@ import Layout, { ShellRoute } from "./components/Layout";
 import About from "./pages/About";
 import Dashboard from "./pages/Dashboard";
 import ForgotPassword from "./pages/ForgotPassword";
+import InvoiceDetail from "./pages/InvoiceDetail";
+import InvoiceNew from "./pages/InvoiceNew";
+import Invoices from "./pages/Invoices";
 import Login from "./pages/Login";
 import Profile from "./pages/Profile";
 import PurchaseOrderDetail from "./pages/PurchaseOrderDetail";
@@ -37,6 +40,11 @@ export default function App() {
                 <Route path="/purchase-orders/new" element={<PurchaseOrderNew />} />
               </Route>
               <Route path="/purchase-orders/:id" element={<PurchaseOrderDetail />} />
+              <Route path="/invoices" element={<Invoices />} />
+              <Route element={<RoleRoute roles={["ADMIN", "AP_CLERK"]} />}>
+                <Route path="/invoices/new" element={<InvoiceNew />} />
+              </Route>
+              <Route path="/invoices/:id" element={<InvoiceDetail />} />
             </Route>
           </Route>
           <Route path="*" element={<Navigate to="/" replace />} />

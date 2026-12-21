@@ -6,6 +6,7 @@ export const NAV_ITEMS = [
   { to: "/", label: "Dashboard", end: true },
   { to: "/vendors", label: "Vendors" },
   { to: "/purchase-orders", label: "Purchase orders" },
+  { to: "/invoices", label: "Invoices" },
   { to: "/profile", label: "My profile" },
   { to: "/about", label: "About" },
 ];
