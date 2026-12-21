@@ -4,6 +4,8 @@ import { ProtectedRoute, RoleRoute } from "./auth/ProtectedRoute";
 import Layout, { ShellRoute } from "./components/Layout";
 import About from "./pages/About";
 import Dashboard from "./pages/Dashboard";
+import Approvals from "./pages/Approvals";
+import Exceptions from "./pages/Exceptions";
 import ForgotPassword from "./pages/ForgotPassword";
 import InvoiceDetail from "./pages/InvoiceDetail";
 import InvoiceNew from "./pages/InvoiceNew";
@@ -45,6 +47,10 @@ export default function App() {
                 <Route path="/invoices/new" element={<InvoiceNew />} />
               </Route>
               <Route path="/invoices/:id" element={<InvoiceDetail />} />
+              <Route path="/exceptions" element={<Exceptions />} />
+              <Route element={<RoleRoute roles={["APPROVER", "ADMIN"]} />}>
+                <Route path="/approvals" element={<Approvals />} />
+              </Route>
             </Route>
           </Route>
           <Route path="*" element={<Navigate to="/" replace />} />

@@ -7,6 +7,8 @@ export const NAV_ITEMS = [
   { to: "/vendors", label: "Vendors" },
   { to: "/purchase-orders", label: "Purchase orders" },
   { to: "/invoices", label: "Invoices" },
+  { to: "/exceptions", label: "Exceptions" },
+  { to: "/approvals", label: "My approvals", roles: ["APPROVER", "ADMIN"] },
   { to: "/profile", label: "My profile" },
   { to: "/about", label: "About" },
 ];
