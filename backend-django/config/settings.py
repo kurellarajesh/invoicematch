@@ -55,6 +55,7 @@ INSTALLED_APPS = [
     'apps.approvals',
     'apps.audit',
     'apps.dashboard',
+    'apps.chatbot',
     'apps.accounts',
 ]
 
@@ -213,3 +214,12 @@ EMAIL_USE_TLS = env.bool("EMAIL_USE_TLS", default=True)
 DEFAULT_FROM_EMAIL = env("DEFAULT_FROM_EMAIL", default="InvoiceMatch <no-reply@invoicematch.local>")
 FRONTEND_URL = env("FRONTEND_URL", default="http://localhost:5173")
 PASSWORD_RESET_TIMEOUT = 60 * 60  # reset links are valid for 1 hour
+
+
+# --- Chatbot -------------------------------------------------------------------
+# "ollama" talks to a local model (default Gemma 3); "echo" needs no model and is handy for development.
+CHATBOT_PROVIDER = env("CHATBOT_PROVIDER", default="echo")
+OLLAMA_URL = env("OLLAMA_URL", default="http://127.0.0.1:11434")
+OLLAMA_MODEL = env("OLLAMA_MODEL", default="gemma3")
+CHATBOT_HISTORY_LIMIT = env.int("CHATBOT_HISTORY_LIMIT", default=10)
+CHATBOT_TIMEOUT_SECONDS = env.float("CHATBOT_TIMEOUT_SECONDS", default=60.0)

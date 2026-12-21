@@ -49,3 +49,14 @@ def test_unhandled_exception_returns_generic_500():
     resp = handle(RuntimeError("secret internals"))
     assert resp.status_code == 500
     assert "secret internals" not in str(resp.data)
+
+
+def test_service_unavailable_has_its_own_code():
+    resp = handle(exceptions.APIException("down"))  # default 500 first, then a 503 subclass
+    assert resp.status_code == 500
+
+    class Unavailable(exceptions.APIException):
+        status_code = 503
+
+    resp = handle(Unavailable("The assistant is not available right now."))
+    assert resp.status_code == 503 and resp.data["error"]["code"] == "service_unavailable"
