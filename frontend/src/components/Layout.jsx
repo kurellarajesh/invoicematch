@@ -4,6 +4,8 @@ import { useAuth } from "../auth/AuthContext";
 // Only pages that exist are listed. `roles` limits who sees the link (the API enforces access as well).
 export const NAV_ITEMS = [
   { to: "/", label: "Dashboard", end: true },
+  { to: "/vendors", label: "Vendors" },
+  { to: "/purchase-orders", label: "Purchase orders" },
   { to: "/profile", label: "My profile" },
   { to: "/about", label: "About" },
 ];

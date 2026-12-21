@@ -1,12 +1,16 @@
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import { AuthProvider } from "./auth/AuthContext";
-import { ProtectedRoute } from "./auth/ProtectedRoute";
+import { ProtectedRoute, RoleRoute } from "./auth/ProtectedRoute";
 import Layout, { ShellRoute } from "./components/Layout";
 import About from "./pages/About";
 import Dashboard from "./pages/Dashboard";
 import ForgotPassword from "./pages/ForgotPassword";
 import Login from "./pages/Login";
 import Profile from "./pages/Profile";
+import PurchaseOrderDetail from "./pages/PurchaseOrderDetail";
+import PurchaseOrderNew from "./pages/PurchaseOrderNew";
+import PurchaseOrders from "./pages/PurchaseOrders";
+import Vendors from "./pages/Vendors";
 import Register from "./pages/Register";
 import ResetPassword from "./pages/ResetPassword";
 
@@ -27,6 +31,12 @@ export default function App() {
             <Route element={<Layout />}>
               <Route path="/" element={<Dashboard />} />
               <Route path="/profile" element={<Profile />} />
+              <Route path="/vendors" element={<Vendors />} />
+              <Route path="/purchase-orders" element={<PurchaseOrders />} />
+              <Route element={<RoleRoute roles={["ADMIN", "AP_CLERK"]} />}>
+                <Route path="/purchase-orders/new" element={<PurchaseOrderNew />} />
+              </Route>
+              <Route path="/purchase-orders/:id" element={<PurchaseOrderDetail />} />
             </Route>
           </Route>
           <Route path="*" element={<Navigate to="/" replace />} />
