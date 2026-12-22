@@ -59,13 +59,18 @@ const calls = await Promise.all([
 check(calls.every((c) => c.status === 200), "the four calls the detail page makes in parallel");
 check(calls[3].data.map((h) => h.action).join() === "invoice.submitted,invoice.matched", "history timeline");
 
-// --- Exception + resolve + reject flows ---
-r = await clerk.post("/invoices/", invPayload("C-2", "99.00"));
+// --- Exception + resolve + reject flows (own PO, so its goods are not already claimed by C-1) ---
+r = await clerk.post("/purchase-orders/", { vendor: vendor.id, notes: "", lines: [{ description: "Pipes", unit: "EA", quantity: "100", unit_price: "55.50" }] });
+const po2 = r.data;
+await clerk.post(`/purchase-orders/${po2.id}/issue/`);
+await clerk.post("/goods-receipts/", { purchase_order: po2.id, lines: [{ po_line: po2.lines[0].id, quantity_received: "100" }] });
+r = await clerk.post("/invoices/", { invoice_number: "c-2", purchase_order: po2.id, invoice_date: today, tax_amount: "0", notes: "",
+  lines: [{ po_line: po2.lines[0].id, quantity: "100", unit_price: "99.00" }] });
 const bad = r.data;
 await clerk.post(`/invoices/${bad.id}/match/`);
 r = await clerk.get("/match-exceptions/", { params: { status: "OPEN", page: 1 } });
 const exc = r.data.results.find((e) => e.invoice === bad.id);
-check(Boolean(exc) && exc.code === "PRICE_VARIANCE", "exception queue lists the price variance");
+check(Boolean(exc) && exc.code === "PRICE_VARIANCE" && exc.line_number === 1, "exception queue lists the price variance");
 r = await clerk.post(`/match-exceptions/${exc.id}/resolve/`, { note: "Agreed with vendor" });
 check(r.status === 200 && r.data.status === "RESOLVED", "resolve with note");
 r = await clerk.get(`/invoices/${bad.id}/`);
