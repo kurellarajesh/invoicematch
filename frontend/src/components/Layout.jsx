@@ -1,5 +1,6 @@
 import { NavLink, Outlet, useNavigate } from "react-router-dom";
 import { useAuth } from "../auth/AuthContext";
+import ChatWidget from "./ChatWidget";
 
 // Only pages that exist are listed. `roles` limits who sees the link (the API enforces access as well).
 export const NAV_ITEMS = [
@@ -40,6 +41,7 @@ export default function Layout() {
         <button className="secondary small" onClick={signOut}>Sign out</button>
       </nav>
       <main className="main"><Outlet /></main>
+      <ChatWidget />
     </div>
   );
 }
