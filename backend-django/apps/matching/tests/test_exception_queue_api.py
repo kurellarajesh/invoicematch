@@ -67,3 +67,8 @@ def test_matched_invoice_cannot_be_rejected_here(clerk, as_user, invoice_payload
     inv = c.post(INVOICES, invoice_payload, format="json").json()
     c.post(f"{INVOICES}{inv['id']}/match/")
     assert c.post(f"{INVOICES}{inv['id']}/reject/", {"reason": "x"}, format="json").status_code == 409
+
+
+def test_exceptions_of_one_invoice_are_listed_in_line_order(clerk, as_user, two_exception_invoice):
+    results = as_user(clerk).get(EXC, {"invoice": two_exception_invoice["id"]}).json()["results"]
+    assert [e["line_number"] for e in results] == [1, 2]

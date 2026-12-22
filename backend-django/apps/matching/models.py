@@ -47,4 +47,5 @@ class MatchException(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
-        ordering = ["-created_at", "id"]
+        # Newest invoices first; within one invoice, in the order the discrepancies were found (line 1 first).
+        ordering = ["-invoice_id", "id"]
