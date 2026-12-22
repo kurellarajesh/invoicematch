@@ -9,6 +9,10 @@ export const NAV_ITEMS = [
   { to: "/invoices", label: "Invoices" },
   { to: "/exceptions", label: "Exceptions" },
   { to: "/approvals", label: "My approvals", roles: ["APPROVER", "ADMIN"] },
+  { to: "/import", label: "Import invoices", roles: ["ADMIN", "AP_CLERK"] },
+  { to: "/admin/users", label: "Users", roles: ["ADMIN"] },
+  { to: "/admin/rules", label: "Rules", roles: ["ADMIN"] },
+  { to: "/admin/audit", label: "Audit log", roles: ["ADMIN"] },
   { to: "/profile", label: "My profile" },
   { to: "/about", label: "About" },
 ];

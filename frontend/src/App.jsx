@@ -4,9 +4,13 @@ import { ProtectedRoute, RoleRoute } from "./auth/ProtectedRoute";
 import Layout, { ShellRoute } from "./components/Layout";
 import About from "./pages/About";
 import Dashboard from "./pages/Dashboard";
+import AdminAudit from "./pages/AdminAudit";
+import AdminRules from "./pages/AdminRules";
+import AdminUsers from "./pages/AdminUsers";
 import Approvals from "./pages/Approvals";
 import Exceptions from "./pages/Exceptions";
 import ForgotPassword from "./pages/ForgotPassword";
+import ImportInvoices from "./pages/ImportInvoices";
 import InvoiceDetail from "./pages/InvoiceDetail";
 import InvoiceNew from "./pages/InvoiceNew";
 import Invoices from "./pages/Invoices";
@@ -48,6 +52,14 @@ export default function App() {
               </Route>
               <Route path="/invoices/:id" element={<InvoiceDetail />} />
               <Route path="/exceptions" element={<Exceptions />} />
+              <Route element={<RoleRoute roles={["ADMIN", "AP_CLERK"]} />}>
+                <Route path="/import" element={<ImportInvoices />} />
+              </Route>
+              <Route element={<RoleRoute roles={["ADMIN"]} />}>
+                <Route path="/admin/users" element={<AdminUsers />} />
+                <Route path="/admin/rules" element={<AdminRules />} />
+                <Route path="/admin/audit" element={<AdminAudit />} />
+              </Route>
               <Route element={<RoleRoute roles={["APPROVER", "ADMIN"]} />}>
                 <Route path="/approvals" element={<Approvals />} />
               </Route>
